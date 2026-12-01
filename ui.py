@@ -121,7 +121,9 @@ APP_CSS = """
       font-size: var(--fs-xs);
     }
     .list-meta .status-chip { height: 20px; padding: 0 var(--space-2); }
-    /* The entries table scrolls under its sticky 40px header band (brand
+    /* The entries table sits in the open list's white panel, so it takes the
+       lavender wash instead of white, as tables on white sections do in the
+       other Credimi Extras. It scrolls under its sticky 40px header band (brand
        `.test-table th`), so its scrollbar track starts below the band, and the
        box's top 40px take the band's lavender to fill the gutter beside it: a
        flat fill with a hard stop, not a visible gradient. Firefox has no track
@@ -130,10 +132,10 @@ APP_CSS = """
       max-height: 420px;
       overflow: auto;
       border-radius: var(--radius);
-      background: linear-gradient(var(--brand-secondary-strong) 40px, var(--bg) 40px);
+      background: linear-gradient(var(--brand-secondary-strong) 40px, var(--brand-secondary) 40px);
     }
     .entries-scroll::-webkit-scrollbar-track { margin-top: 40px; }
-    .entries-scroll .test-table-wrap { overflow: visible; }
+    .entries-scroll .test-table-wrap { overflow: visible; background: transparent; }
 
     .btn-secondary {
       background: var(--brand-secondary-deep);
@@ -416,7 +418,7 @@ APP_CSS = """
       padding: var(--space-4) var(--space-3) var(--space-5) calc(var(--toggle-col) + var(--space-3));
       background: var(--bg);
     }
-    .registry-detail .test-table tr:hover td { background: var(--bg-muted); }
+    .registry-detail .test-table tr:hover td { background: var(--brand-secondary-mid); }
     .registry-detail .test-table tr.revoked td { background: var(--destructive-bg); }
     @media (prefers-reduced-motion: reduce) {
       .registry-chevron { transition: none; }

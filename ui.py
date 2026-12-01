@@ -2,19 +2,21 @@
 
 Every HTML page in this application, the API documentation included, is
 rendered through `page()` so that it carries the same chrome: the Credimi
-Extras top strip, the topbar wordmark, the deep-indigo footer with the
-ForkBomb sub-bar, and the Credimi Extras bottom strip.
+Extras top strip, the topbar mark and service title, the deep-indigo footer
+with the ForkBomb sub-bar, and the Credimi Extras bottom strip.
 
 `.puria/design/DESIGN.md` is the design source. The brand stylesheet at
 `brand/style.css` loads first and application CSS loads after it; only
 layouts and behaviours absent from the brand foundation are declared here.
 """
 
+APP_VERSION = "0.1.0"
 BRAND_ROOT = "/brand"
 STYLE_HREF = f"{BRAND_ROOT}/style.css"
 LOGO_MARK = f"{BRAND_ROOT}/logos/credimi_logo.svg"
 LOGO_WORDMARK_WHITE = f"{BRAND_ROOT}/logos/credimi_logo-transp_white.svg"
 CREDIMI_URL = "https://credimi.io"
+FORKBOMB_URL = "https://forkbomb.solutions/"
 # `POST /token_status_list/take` answers a browser GET with 405, so its links
 # open the operation in the API docs (Swagger UI deep link: untagged routes sit
 # under "default", addressed by FastAPI's generated operationId).
@@ -80,30 +82,15 @@ APP_CSS = """
     body > main { flex: 1; }
 
     .footer-brand h5 { color: var(--fg-on-primary); margin-bottom: var(--space-2); }
-
-    /* Topbar lockup: the Credimi mark at its 32px minimum (DESIGN.md §4), then
-       the service name. Logo links carry no underline: the brand rule
-       underlines every anchor. */
-    .topbar-logo {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      height: auto;
-      color: var(--fg);
-      text-decoration: none;
-    }
-    .topbar-logo img { width: 32px; height: 32px; }
-    .topbar-title {
-      font: 700 var(--fs-md)/1 var(--font-display);
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-    /* Below 480px the name and the nav no longer fit the 56px bar side by side;
-       the mark alone stays as the home link. */
-    @media (max-width: 480px) {
-      .topbar-title { display: none; }
-    }
+    /* The company name is the attribution sub-bar's only link (DESIGN.md §8). */
+    .footer-sub-bar a { color: inherit; }
+    .footer-sub-bar a:focus-visible,
+    .extras-bottom a:focus-visible { outline-color: var(--fg-on-primary); }
     .extras-bottom a { text-decoration: none; }
+
+    /* In-page links (hero actions, Swagger deep links) land clear of the sticky
+       topbar. */
+    html { scroll-padding-top: calc(var(--topbar-height) + var(--space-6)); }
 
     /* Grid items default to min-width:auto, so the table's own min-width would
        widen the whole page instead of scrolling inside its wrapper. */
@@ -161,13 +148,13 @@ APP_CSS = """
       color: var(--fg-muted);
       cursor: not-allowed;
     }
-    .btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-    .btn-row .btn { justify-content: center; }
 
     .test-table { min-width: 680px; }
     .test-table td { vertical-align: middle; }
-    .test-table td.cell-mono {
-      font-family: var(--font-mono);
+    /* Indices, UUIDs and dates are data, not code: Inter with the data
+       features (DESIGN.md §6 Numbers in display contexts). */
+    .test-table td.cell-data {
+      font-feature-settings: var(--font-data-features);
       font-size: var(--fs-xs);
       white-space: nowrap;
     }
@@ -201,7 +188,6 @@ APP_CSS = """
       align-items: start;
     }
     .jwt-columns > * { min-width: 0; }
-    .jwt-decoded pre { max-height: 360px; overflow: auto; }
     @media (max-width: 900px) {
       .jwt-columns { grid-template-columns: 1fr; }
     }
@@ -370,7 +356,7 @@ APP_CSS = """
     }
 
     .index-list {
-      font-family: var(--font-mono);
+      font-feature-settings: var(--font-data-features);
       font-size: var(--fs-sm);
       color: var(--fg-subtle);
       word-break: break-word;
@@ -397,7 +383,7 @@ APP_CSS = """
        the open one, and the usual hairline separates it from its panel. */
     .registry-row { cursor: pointer; }
     .registry-row td { vertical-align: top; }
-    .registry-row td.cell-mono { line-height: 20px; }
+    .registry-row td.cell-data { line-height: 20px; }
     .registry-row:hover td { background: var(--bg-muted); }
     .registry-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
     /* The working-list panel opens as a detail row under the chosen list, the
@@ -521,7 +507,7 @@ def _topbar(active: str) -> str:
     )
     return f"""  <nav class="topbar">
     <div class="topbar-inner">
-      <a class="topbar-logo" href="/"><img src="{LOGO_MARK}" alt="Credimi"><span class="topbar-title">Token status list</span></a>
+      <a class="topbar-brand" href="/"><img class="topbar-logo" src="{LOGO_MARK}" alt="Credimi"><span class="topbar-project-title">Token status list</span></a>
       <ul class="topbar-nav">
 {items}
       </ul>
@@ -557,7 +543,7 @@ _FOOTER = f"""  <footer class="footer">
         </div>
       </div>
     </div>
-    <div class="footer-sub-bar">Proudly developed by ForkBomb BV</div>
+    <div class="footer-sub-bar">Proudly developed by <a href="{FORKBOMB_URL}" target="_blank" rel="noopener">ForkBomb BV</a></div>
 {_EXTRAS_BOTTOM}
   </footer>"""
 
@@ -606,13 +592,100 @@ def _section_intro(level: int, title_id: str, title: str, description: str = "")
     </header>"""
 
 
-def _hero_band(title: str, description: str) -> str:
-    """The indigo band every page opens with (DESIGN.md §8), titled `#page-title`."""
+def _hero_band(
+    title: str,
+    description: str,
+    *,
+    actions: tuple[tuple[str, str], ...] = (),
+    meta: str = "",
+    flow: str = "",
+    facts: str = "",
+) -> str:
+    """The indigo band every page opens with (DESIGN.md §8), titled `#page-title`.
+
+    `actions` are (label, href) pairs, the main one first. A landing page adds
+    the meta line, the flow cards and the fact strip; an operational page keeps
+    the intro and its actions.
+    """
+    lead = _section_intro(1, "page-title", title, description)
+    if actions:
+        buttons = "\n".join(
+            f'      <a class="btn btn-lg {variant}" href="{href}">{label}</a>'
+            for (label, href), variant in zip(actions, ("btn-on-primary", "btn-outline-on-primary"))
+        )
+        lead += f"""
+    <div class="action-row">
+{buttons}
+    </div>"""
+    if meta:
+        lead += f"""
+    <p class="hero-meta">{meta}</p>"""
+    if flow:
+        lead = f"""    <div class="hero-grid">
+    <div>
+{lead}
+    </div>
+{flow}
+    </div>"""
     return f"""  <section class="hero-band" aria-labelledby="page-title">
-    <div class="hero-inner">
-{_section_intro(1, "page-title", title, description)}
+    <div class="container">
+{lead}{facts}
     </div>
   </section>"""
+
+
+def _hero_flow_step(role: str, icon: str, title: str, detail: str) -> str:
+    """One flow card: a 24px Lucide icon tile, a title and a detail line."""
+    return f"""      <li class="hero-flow-{role}">
+        <span class="hero-flow-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{icon}</svg></span>
+        <div>
+          <p class="hero-flow-title">{title}</p>
+          <p class="hero-flow-detail">{detail}</p>
+        </div>
+      </li>"""
+
+
+# Lucide `list-plus`, `file-key` and `shield-check`.
+_ICON_LIST_PLUS = '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
+_ICON_FILE_KEY = (
+    '<path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M4 12v6"/><path d="M4 14h2"/>'
+    '<path d="M9.65 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v4"/>'
+    '<circle cx="4" cy="20" r="2"/>'
+)
+_ICON_SHIELD_CHECK = (
+    '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0'
+    ' 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'
+)
+
+_CONSOLE_FLOW = (
+    '    <ol class="hero-flow" aria-label="How it works">\n'
+    + "\n".join(
+        (
+            _hero_flow_step("issuer", _ICON_LIST_PLUS, "Entry allocation", "REST API · JSON"),
+            _hero_flow_step("credential", _ICON_FILE_KEY, "Signed status list", "ES256 · JWT · CWT"),
+            _hero_flow_step(
+                "verifier", _ICON_SHIELD_CHECK, "Status checks", "IETF Token Status List · ISO 18013-5"
+            ),
+        )
+    )
+    + "\n    </ol>"
+)
+
+_CONSOLE_FACTS = """
+    <dl class="hero-facts">
+      <div><dt>Standard</dt><dd>IETF Token Status List</dd></div>
+      <div><dt>Formats</dt><dd>JWT · CWT</dd></div>
+      <div><dt>Signing</dt><dd>ES256 · JWKS</dd></div>
+      <div><dt>Identifier lists</dt><dd>ISO 18013-5</dd></div>
+    </dl>"""
+
+# JSON output takes Credimi's Shiki Catppuccin Frappé class contract (DESIGN.md
+# §6 JSON and code output); the brand stylesheet supplies its surface. The
+# scripts fill the inner <code>.
+_JSON_PRE = (
+    '<pre class="shiki catppuccin-frappe p-4 w-full min-h-0 grow h-full overflow-auto'
+    ' code-display-scroller scrollbar-on-dark text-sm transition-all max-h-[350px]" tabindex="0"'
+)
 
 
 # The one alert every page reports failures and hints in (DESIGN.md §11
@@ -635,6 +708,10 @@ _CONSOLE_BODY = (
         "Token status list console",
         "A test server for EUDI Wallet conformance: IETF Token Status Lists per country"
         " and doctype, in JWT and CWT, each paired with an ISO 18013-5 identifier list.",
+        actions=(("Browse the status lists", "#console-title"), ("Read the API docs", "/docs")),
+        meta=f'Open source · MIT · <span class="data">v{APP_VERSION}</span>',
+        flow=_CONSOLE_FLOW,
+        facts=_CONSOLE_FACTS,
     )
     + """
   <main>
@@ -657,9 +734,9 @@ _CONSOLE_BODY = (
             <tbody id="registry-rows"></tbody>
           </table>
         </div>
-        <div class="btn-row mt-4">
-          <button id="registry-refresh" class="btn btn-lg btn-outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Refresh lists</button>
+        <div class="action-row mt-4">
           <button id="new-list-toggle" class="btn btn-lg btn-primary" aria-expanded="false" aria-controls="new-list-form"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New status list</button>
+          <button id="registry-refresh" class="btn btn-lg btn-outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Refresh lists</button>
         </div>
         <div id="new-list-form" class="mt-4" hidden>
           <div class="form-row">
@@ -697,7 +774,7 @@ _CONSOLE_BODY = (
               </table>
             </div>
           </div>
-          <div class="btn-row mt-4">
+          <div class="action-row mt-4">
             <button id="add-entries-toggle" class="btn btn-lg btn-outline" type="button" aria-expanded="false" aria-controls="add-entries-form"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add entries</button>
           </div>
           <div id="add-entries-form" class="mt-4" hidden>
@@ -732,9 +809,13 @@ _CONSOLE_BODY = (
             </div>
             <div class="jwt-decoded">
               <p class="eyebrow">Decoded header</p>
-              <pre id="jwt-header"></pre>
+              """
+    + _JSON_PRE
+    + """ id="jwt-header"><code></code></pre>
               <p class="eyebrow mt-4">Decoded payload</p>
-              <pre id="jwt-payload"></pre>
+              """
+    + _JSON_PRE
+    + """ id="jwt-payload"><code></code></pre>
               <p class="lst-note" id="lst-note"></p>
             </div>
           </div>
@@ -1022,8 +1103,8 @@ _CONSOLE_SCRIPT = """<script>
             const state = escapeHtml(item.status.toLowerCase());
             const revoked = item.status === "REVOKED";
             return `<tr class="${state}">
-              <td class="cell-mono">${item.idx}</td>
-              <td class="cell-mono">${escapeHtml(formatDate(item.expiry_date))}</td>
+              <td class="cell-data">${item.idx}</td>
+              <td class="cell-data">${escapeHtml(formatDate(item.expiry_date))}</td>
               <td><span class="status-chip status-${state}">${escapeHtml(statusLabel(item.status))}</span></td>
               <td>
                 <button class="btn btn-sm btn-destructive" type="button" data-allocation-uri="${escapeHtml(item.status_list_uri)}" data-allocation-idx="${item.idx}" aria-label="Revoke entry ${item.idx}" ${revoked ? "disabled" : ""}>Revoke</button>
@@ -1057,10 +1138,10 @@ _CONSOLE_SCRIPT = """<script>
             <td><svg class="registry-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></td>
             <td>
               <a class="list-name" href="${escapeHtml(item.status_list_uri)}" target="_blank" rel="noreferrer" title="Open this list's token in a new tab">${escapeHtml(item.country)} · ${escapeHtml(item.doctype)}</a>
-              <span class="list-meta"><span class="status-chip status-${item.expired ? "revoked" : "valid"}">${item.expired ? "Expired" : "Active"}</span><span class="font-mono">${item.allocated} allocated · ${item.revoked} revoked</span></span>
+              <span class="list-meta"><span class="status-chip status-${item.expired ? "revoked" : "valid"}">${item.expired ? "Expired" : "Active"}</span><span class="data">${item.allocated} allocated · ${item.revoked} revoked</span></span>
             </td>
-            <td class="cell-mono">${escapeHtml(item.list_id)}</td>
-            <td class="cell-mono">${escapeHtml(formatDate(item.expires))}</td>
+            <td class="cell-data">${escapeHtml(item.list_id)}</td>
+            <td class="cell-data">${escapeHtml(formatDate(item.expires))}</td>
           </tr>`;
           }).join("")
         : `<tr class="empty-row"><td colspan="4">No country × doctype list allocated yet.</td></tr>`;
@@ -1208,8 +1289,8 @@ _CONSOLE_SCRIPT = """<script>
     function renderDecodedToken(data) {
       currentToken = data.token;
       renderJwt(jwtBox, data.token);
-      document.querySelector("#jwt-header").textContent = JSON.stringify(data.header, null, 2);
-      document.querySelector("#jwt-payload").textContent = JSON.stringify(data.payload, null, 2);
+      document.querySelector("#jwt-header code").textContent = JSON.stringify(data.header, null, 2);
+      document.querySelector("#jwt-payload code").textContent = JSON.stringify(data.payload, null, 2);
       document.querySelector("#lst-bits").textContent = data.bits;
       document.querySelector("#lst-size").textContent = data.size;
       document.querySelector("#lst-valid").textContent = data.valid;
@@ -1263,6 +1344,7 @@ _EXPLORER_BODY = (
         "Paste a Token Status List from any issuer and inspect it: the decoded header and"
         ' payload, the inflated <span class="mono">lst</span>, every revoked index, and the'
         " status of a single index.",
+        actions=(("Inspect a status list", "#payload-title"), ("Browse this server's lists", "/")),
     )
     + """
   <main>
@@ -1357,7 +1439,7 @@ _EXPLORER_BODY = (
         <p class="bitmap-caption" id="explore-caption"></p>
         <p class="eyebrow mt-4">Non-valid indices</p>
         <div id="explore-indices"></div>
-        <div class="btn-row mt-4" id="explore-copy-row">
+        <div class="action-row mt-4" id="explore-copy-row">
           <button id="explore-copy-indices" class="btn btn-sm btn-outline" type="button">Copy the indices</button>
         </div>
       </div>
@@ -1378,10 +1460,14 @@ _EXPLORER_BODY = (
           <div class="jwt-decoded">
             <div id="explore-header-block">
               <p class="eyebrow">Decoded header</p>
-              <pre id="explore-header"></pre>
+              """
+    + _JSON_PRE
+    + """ id="explore-header"><code></code></pre>
             </div>
             <p class="eyebrow mt-4">Decoded payload</p>
-            <pre id="explore-payload-json"></pre>
+            """
+    + _JSON_PRE
+    + """ id="explore-payload-json"><code></code></pre>
           </div>
         </div>
       </div>
@@ -1462,8 +1548,8 @@ _EXPLORER_SCRIPT = """<script>
       document.querySelector("#explore-columns").classList.toggle("jwt-columns-single", !jwt);
       if (jwt) renderJwt(document.querySelector("#explore-jwt"), payload);
       document.querySelector("#explore-header-block").hidden = !Object.keys(data.header).length;
-      document.querySelector("#explore-header").textContent = JSON.stringify(data.header, null, 2);
-      document.querySelector("#explore-payload-json").textContent = JSON.stringify(data.payload, null, 2);
+      document.querySelector("#explore-header code").textContent = JSON.stringify(data.header, null, 2);
+      document.querySelector("#explore-payload-json code").textContent = JSON.stringify(data.payload, null, 2);
     }
 
     function renderExplored(data, payload) {
@@ -1585,7 +1671,11 @@ SWAGGER_JS = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.j
 def docs_html(openapi_url: str) -> str:
     """Swagger UI inside the same branded shell as the rest of the app."""
     body = (
-        _hero_band("API documentation", "Every endpoint of the mock Token Status List server.")
+        _hero_band(
+            "API documentation",
+            "Every endpoint of the mock Token Status List server.",
+            actions=(("Open the OpenAPI document", "/openapi.json"),),
+        )
         + """
   <main>
     <section class="page-section" aria-labelledby="endpoints-title">
@@ -1595,7 +1685,7 @@ def docs_html(openapi_url: str) -> str:
             2,
             "endpoints-title",
             "Endpoints",
-            'Generated from the OpenAPI document at <span class="mono">/openapi.json</span>.',
+            'Generated from the OpenAPI document at <span class="data">/openapi.json</span>.',
         )
         + """
       <div class="docs-frame"><div id="swagger-ui"></div></div>

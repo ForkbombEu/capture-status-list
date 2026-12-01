@@ -80,13 +80,13 @@ from status_list import (
     unpack_status_values,
 )
 from status_list_explorer import ExplorerError, explore_status_list
-from ui import console_html, docs_html, explorer_html
+from ui import APP_VERSION, console_html, docs_html, explorer_html
 from verifier import VerificationError, check_status
 
 
 app = FastAPI(
     title="Mock EUDI Token Status List Server",
-    version="0.1.0",
+    version=APP_VERSION,
     description="Minimal FCA test harness using an IETF Token Status List JWT.",
     docs_url=None,
     redoc_url=None,

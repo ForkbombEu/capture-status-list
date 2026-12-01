@@ -208,8 +208,11 @@ runtime copies against the SHA-256 digests pinned in `.puria/design/DESIGN.md`
 §1.
 
 Every HTML page, the API documentation included, carries the same chrome: the
-Credimi Extras top strip, the topbar wordmark, the deep-indigo footer with the
-ForkBomb sub-bar, and the Credimi Extras bottom strip.
+Credimi Extras top strip, the topbar mark with the service title, the
+deep-indigo hero band, the footer with the ForkBomb attribution sub-bar, and
+the Credimi Extras bottom strip. JSON output uses the Catppuccin Frappé code
+surface; identifiers, indices and dates are set in Inter with the data
+features, and monospace is kept for code.
 
 ## Test
 
